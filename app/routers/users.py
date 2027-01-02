@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.dependencies import CurrentUser, DbSession
 from app.database import get_db
 from app.models import User
 from app.schemas import Token, UserCreate, UserPrivate
@@ -13,7 +14,6 @@ from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter()
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 DUMMY_PASSWORD_HASH = hash_password("timing-attack-protection")
 
@@ -28,7 +28,7 @@ async def register_user(user_in: UserCreate, db: DbSession) -> User:
             status_code=status.HTTP_409_CONFLICT,
             detail="Username or email is already registered",
         )
-        
+
     user = User(
         username=user_in.username,
         email=user_in.email,
@@ -67,3 +67,8 @@ async def login(
         )
 
     return Token(access_token=create_access_token(user.id))
+
+
+@router.get("/me", response_model=UserPrivate)
+async def read_current_user(current_user: CurrentUser) -> User:
+    return current_user
